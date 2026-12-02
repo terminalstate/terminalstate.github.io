@@ -83,7 +83,7 @@
   <div class="nav"><a href="/">Payments</a> · <a href="/ai/">AI integration</a> · Fixed upstream · <a href="/patterns/">Common bugs</a></div>
   <h1>Fixed upstream</h1>
   <p class="lead">Bugs in open-source payment code where a payment ends in the wrong state: the customer is charged and gets no order, or the webhook is acknowledged and the provider stops retrying. Each was reproduced against the project's own code before it was reported, with a test in the project's suite or a harness in <a href="https://github.com/terminalstate/callback-audit/tree/main/repro">callback-audit</a>.</p>
-  <p class="muted">Status as of 28 November 2026.</p>
+  <p class="muted">Status as of 2 December 2026.</p>
 </header>
 
 <section>
@@ -138,19 +138,21 @@
 </section>
 
 <section>
-  <h2>Confirmed, fix in progress (5)</h2>
+  <h2>Confirmed, fix in progress (6)</h2>
   <ul class="cases">
     <li><strong>Mollie for WooCommerce</strong>: the REST webhook answers 200 when the payment status can't be fetched, so Mollie stops retrying and paid orders stay pending. <span class="st">Confirmed by Mollie; they are preparing a patch.</span> <a href="https://github.com/mollie/WooCommerce/issues/1304">#1304</a> · <a href="https://github.com/terminalstate/callback-audit/blob/main/docs/case-mollie-woocommerce-200.md">case</a></li>
     <li><strong>Medusa · Stripe</strong>: the webhook signature is checked when the queued job runs, so a delivery already answered 200 is dropped if the job starts more than five minutes after Stripe signed it. <span class="st">My PR passed Medusa's automated review; a new rule closed it until the issue is assigned, which I have asked for.</span> <a href="https://github.com/medusajs/medusa/issues/17261">#17261</a> · <a href="https://github.com/medusajs/medusa/pull/17262">PR #17262</a></li>
     <li><strong>Hexclave (formerly Stack Auth) · payments</strong>: a subscription bought through a purchase URL for a custom customer is recorded as a team’s, so the customer is charged every month, never gets the product, and can be sent through checkout and charged for it again. <span class="st">Found by reading the code, not reproduced. Hexclave opened a fix on 3 Nov, not yet merged.</span> <a href="https://github.com/hexclave/hexclave/issues/2131">#2131</a> · <a href="https://github.com/hexclave/hexclave/pull/2145">fix #2145</a></li>
     <li><strong>Pay. for Magento 2</strong>: when the plugin's status request to Pay. fails, the payment notification is still answered TRUE, so Pay. never retries it and the paid order is cancelled. <span class="st">Pay. added an error code for it in their PHP SDK 2.1.2 and closed the issue; the module change comes in their next release (13 Nov).</span> <a href="https://github.com/paynl/magento2-plugin/issues/248">#248</a> · <a href="https://github.com/paynl/magento2-plugin/pull/249">PR #249</a></li>
     <li><strong>Merx · Stripe iDEAL</strong>: until the buyer comes back from the bank the order exists only in their session, so a buyer who pays with iDEAL and doesn't return is charged, the webhook finds no order and answers 200, and the shop never gets the order. <span class="st">Confirmed by the maintainer: already fixed in Merx 2, which is still in alpha; no change is planned for 1.x (17 Nov).</span> <a href="https://github.com/wagnerwagner/merx/issues/89">#89</a></li>
+    <li><strong>Paymattic · Stripe Hosted Checkout</strong>: a payment made with SEPA Direct Debit or another delayed method is saved as “authorized”, like a card hold, and none of the webhooks the plugin handles moves the transaction on, so it stays authorized after Stripe collects the money and a failed debit stays authorized too. <span class="st">Confirmed by Paymattic support on 29 Nov and passed to their developers. Reported on the WordPress.org support forum: the plugin has no public issue tracker.</span> <a href="https://wordpress.org/support/topic/sepa-payments-in-stripe-hosted-checkout-stay-authorized-after-the-money-arrives/">forum topic</a></li>
   </ul>
 </section>
 
 <section>
-  <h2>Reported, waiting for the maintainers (45)</h2>
+  <h2>Reported, waiting for the maintainers (46)</h2>
   <ul class="cases">
+    <li><strong>User Registration · Stripe</strong>: in the free plugin a one-time Stripe membership is completed only by the browser’s confirmation call, the webhook is not subscribed to <code>payment_intent.succeeded</code> and the repair job runs only with Pro, so a buyer who is charged and closes the tab after 3D Secure stays pending; and a Stripe upgrade writes the new plan over the current one before any payment. <span class="st"></span> <a href="https://github.com/themegrill/user-registration/issues/1614">#1614</a></li>
     <li><strong>WP Hotel Booking · PayPal Standard</strong>: on a site without a port in its address the IPN never reaches the PayPal handler, because the listener runs the host through <code>esc_url_raw()</code> and the URL no longer matches, and since 2.3.3 a verified IPN is also dropped because the method check expects a slug that checkout never saves, so a paid booking stays pending and the unpaid-booking cron cancels it 12 hours later. <span class="st"></span> <a href="https://github.com/ThimPressWP/wp-hotel-booking/issues/28">#28</a> · <a href="https://github.com/ThimPressWP/wp-hotel-booking/pull/29">PR #29</a></li>
     <li><strong>Braintree for PrestaShop · card payments</strong>: a settled card order with a product on backorder stays “On backorder (not paid)”, because the settlement sync marks the transaction settled before it checks the order state, and that state is not one it updates, so the order is never looked at again. <span class="st"></span> <a href="https://github.com/202ecommerce/braintreeofficial/issues/42">#42</a></li>
     <li><strong>dj-stripe · webhooks</strong>: with the <code>retrieve_event</code> validation method, every genuine webhook is rejected with a 400, because the event fetched back from Stripe is compared with the posted one as an SDK object, which never equals a plain dict since stripe-python 15. <span class="st"></span> <a href="https://github.com/dj-stripe/dj-stripe/issues/2263">#2263</a> · <a href="https://github.com/dj-stripe/dj-stripe/pull/2264">PR #2264</a></li>
