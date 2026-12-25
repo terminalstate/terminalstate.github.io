@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>terminalstate — payment callbacks, audits and integrations</title>
-<meta name="description" content="Read-only audits of payment webhook and callback delivery, discrepancy forensics, and payment provider integrations.">
+<title>terminalstate: payment bugs in open source, found and fixed</title>
+<meta name="description" content="Bugs in open-source payment code where the customer is charged and the order stays unpaid. 126 reported, 59 fixed, with a link to every one.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://terminalstate.dev/">
-<meta property="og:title" content="terminalstate — payment callbacks, audits and integrations">
-<meta property="og:description" content="Read-only audits of payment webhook and callback delivery, discrepancy forensics, and payment provider integrations.">
+<meta property="og:title" content="terminalstate: payment bugs in open source, found and fixed">
+<meta property="og:description" content="Bugs in open-source payment code where the customer is charged and the order stays unpaid. 126 reported, 59 fixed, with a link to every one.">
 <meta property="og:image" content="https://terminalstate.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -22,7 +22,12 @@
     --muted: #62625d;
     --rule: #e2e0d9;
     --accent: #0f6b5c;
-    --card: #ffffff;
+    --wait: #a3a199;
+    --term-bg: #181a18;
+    --term-fg: #dcdcd5;
+    --term-muted: #92938b;
+    --term-bad: #f0937c;
+    --term-good: #6fd0ba;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -31,132 +36,344 @@
       --muted: #9d9c95;
       --rule: #2c2d29;
       --accent: #5fc3ad;
-      --card: #1b1c19;
+      --wait: #6b6b64;
+      --term-bg: #1d1f1c;
     }
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--fg);
     font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
-  main { max-width: 44rem; margin: 0 auto; padding: 3.5rem 1rem 4rem; }
-  a { color: var(--accent); text-underline-offset: 2px; }
+  .wrap { max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
+  a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
   a:hover { text-decoration-thickness: 2px; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
   code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
-  header { margin-bottom: 2.5rem; }
+
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 2rem; padding-top: 1.6rem; }
   .brand { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 600; }
   .brand svg { width: 2.6rem; height: 1.16rem; flex: none; }
-  .brand circle.start { fill: var(--accent); }
-  .brand line.path { stroke: var(--accent); }
-  .brand circle.ring { stroke: var(--fg); }
-  .brand circle.dot { fill: var(--fg); }
-  .nav { font-size: 0.95rem; margin-top: 0.5rem; }
-  .nav a { color: var(--muted); }
-  h1 { font-size: clamp(1.9rem, 5vw, 2.5rem); line-height: 1.2; margin: 1.6rem 0 1rem; letter-spacing: -0.01em; }
-  h2 { font-size: 1.25rem; margin: 3rem 0 0.8rem; padding-top: 1.6rem; border-top: 1px solid var(--rule); }
-  p { margin: 0 0 1rem; }
-  .lead { font-size: 1.12rem; }
-  .cta { margin: 1.2rem 0 0; }
-  .more { margin: 0.4rem 0 0; }
-  .muted { color: var(--muted); }
-  .services { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 0.9rem; }
-  .services li { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; }
-  .services h3 { font-size: 1.05rem; margin: 0 0 0.15rem; }
-  .services .terms { color: var(--muted); font-size: 0.93rem; margin-bottom: 0.45rem; }
-  .services p { margin: 0; }
-  ol.steps { padding-left: 1.3rem; margin: 0.8rem 0 0; }
-  ol.steps li { margin-bottom: 0.6rem; padding-left: 0.2rem; }
-  ul.cases { padding-left: 1.2rem; margin: 0.6rem 0 0; }
-  ul.cases li { margin-bottom: 0.7rem; }
-  footer { margin-top: 3.5rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9rem; }
+  .brand .start { fill: var(--accent); }
+  .brand .path { stroke: var(--accent); }
+  .brand .ring { stroke: var(--fg); }
+  .brand .dot { fill: var(--fg); }
+  .top nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; font-size: 0.95rem; }
+  .top nav a { color: var(--muted); text-decoration: none; }
+  .top nav a:hover { color: var(--fg); text-decoration: underline; }
+
+  h1 { font-size: clamp(2.2rem, 6.2vw, 3.7rem); line-height: 1.08; letter-spacing: -0.025em; font-weight: 700; max-width: 15em; margin: 4.2rem 0 1.3rem; text-wrap: balance; }
+  h2 { font-size: clamp(1.4rem, 3vw, 1.75rem); line-height: 1.25; letter-spacing: -0.012em; margin: 0 0 1rem; text-wrap: balance; }
+  p { margin: 0 0 1rem; max-width: 41rem; }
+  .lead { font-size: 1.2rem; line-height: 1.55; }
+  section { padding: 3.6rem 0 0; }
+
+  .board { margin: 2.8rem 0 0; }
+  .marks { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -4px; }
+  .marks a { display: block; width: 30px; height: 30px; padding: 4px; border-radius: 6px; }
+  .marks a:hover { background: var(--rule); }
+  .marks svg { display: block; width: 100%; height: 100%; }
+  .key svg { display: block; width: 22px; height: 22px; }
+  .f { color: var(--accent); }
+  .p { color: var(--accent); }
+  .w { color: var(--wait); }
+  .which { min-height: 1.6em; margin: 0.7rem 0 0; color: var(--muted); font-size: 0.95rem; max-width: none; }
+  .key { list-style: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0.6rem 2.8rem; padding: 1.1rem 0 0; margin: 0.9rem 0 0; border-top: 1px solid var(--rule); }
+  .key li { display: grid; grid-template-columns: 22px auto; gap: 0 0.7rem; align-items: center; align-content: start; }
+  .key span { grid-column: 2; color: var(--muted); font-size: 0.93rem; line-height: 1.4; }
+  .key b { font-size: 1.12rem; }
+
+  .fixes { list-style: none; margin: 1.4rem 0 0; padding: 0; }
+  .fixes li { display: grid; grid-template-columns: 13rem 1fr 12.5rem; gap: 0.2rem 2rem; padding: 1.05rem 0; border-top: 1px solid var(--rule); }
+  .fixes li:last-child { border-bottom: 1px solid var(--rule); }
+  .fixes strong { display: block; line-height: 1.45; }
+  .fixes .with, .fixes .how { color: var(--muted); font-size: 0.93rem; line-height: 1.5; }
+  .fixes .how a { white-space: nowrap; }
+  .after { margin-top: 1.2rem; }
+
+  .runs { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 1.6rem 0 0.8rem; border-radius: 10px; overflow: hidden; background: #3a3c38; }
+  .run { background: var(--term-bg); color: var(--term-fg); padding: 1.2rem 1.3rem 1.3rem; min-width: 0; }
+  .run h3 { margin: 0 0 0.8rem; font-size: 0.98rem; font-weight: 600; }
+  .run ol { list-style: none; margin: 0; padding: 0; font: 0.84rem/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .run li { display: grid; grid-template-columns: 2.6rem 1fr auto; gap: 0.7rem; }
+  .run li > :first-child { color: var(--term-muted); }
+  .run .end { margin: 0.8rem 0 0; padding-top: 0.8rem; border-top: 1px solid #3a3c38; font: 0.84rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .bad { color: var(--term-bad); }
+  .good { color: var(--term-good); }
+  .note { color: var(--muted); font-size: 0.93rem; }
+
+  .plain { padding-left: 1.15rem; margin: 0; max-width: 41rem; }
+  .plain li { margin-bottom: 0.65rem; padding-left: 0.2rem; }
+  .plain li::marker { color: var(--accent); }
+
+  .tools { margin: 1.4rem 0 0; display: grid; grid-template-columns: 11rem 1fr; gap: 0.9rem 2rem; max-width: 52rem; }
+  .tools dt { font-weight: 600; }
+  .tools dd { margin: 0; }
+
+  footer { margin-top: 4.5rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 0.3rem 1.6rem; padding-top: 1.3rem; padding-bottom: 3rem; }
+
+  @media (max-width: 760px) {
+    h1 { margin-top: 2.8rem; }
+    .lead { font-size: 1.1rem; }
+    section { padding-top: 3rem; }
+    .key { grid-template-columns: 1fr; }
+    .fixes li { grid-template-columns: 1fr; gap: 0.35rem; }
+    .fixes .with { display: inline; }
+    .runs { grid-template-columns: 1fr; }
+    .run { padding: 1rem; }
+    .run ol, .run .end { font-size: 0.78rem; }
+    .tools { grid-template-columns: 1fr; gap: 0.1rem; }
+    .tools dd { margin-bottom: 0.9rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
-<main>
-<header>
-  <div class="brand">
-    <svg viewBox="0 0 36 16" aria-hidden="true"><circle class="start" cx="3.4" cy="8" r="3.1"/><line class="path" x1="5.6" y1="8" x2="16.6" y2="8" stroke-width="2.6" stroke-linecap="round"/><circle class="ring" cx="28.2" cy="8" r="6.3" fill="none" stroke-width="1.9"/><circle class="dot" cx="28.2" cy="8" r="3.3"/></svg>
-    <span class="mono">terminalstate</span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="f" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="8" r="3.4" fill="currentColor"/></symbol>
+  <symbol id="p" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="w" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.1" fill="currentColor"/></symbol>
+</svg>
+
+<header class="wrap">
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 36 16" aria-hidden="true"><circle class="start" cx="3.4" cy="8" r="3.1"/><line class="path" x1="5.6" y1="8" x2="16.6" y2="8" stroke-width="2.6" stroke-linecap="round"/><circle class="ring" cx="28.2" cy="8" r="6.3" fill="none" stroke-width="1.9"/><circle class="dot" cx="28.2" cy="8" r="3.3"/></svg>
+      <span class="mono">terminalstate</span>
+    </div>
+    <nav aria-label="Site"><a href="/upstream/">All reports</a> <a href="/patterns/">Common bugs</a> <a href="/ai/">AI studies</a> <a href="https://github.com/terminalstate">GitHub</a></nav>
   </div>
-  <div class="nav">Payments · <a href="/ai/">AI integration</a> · <a href="/upstream/">Fixed upstream</a> · <a href="/patterns/">Common bugs</a></div>
-  <h1>Payments that stop short of a terminal state</h1>
-  <p class="lead">I connect payment providers and find out why payments hang: webhooks, retries, idempotency, reconciliation. The bugs sit between the provider and your database, not in a particular language or framework, so the stack doesn't matter: the same failures turn up in WooCommerce and Magento, Odoo and Medusa, and in custom backends.</p>
-  <p class="cta">Write to <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a> — a symptom and one payment id are enough to start.</p>
+  <h1>Payment bugs in open source, found and fixed</h1>
+  <p class="lead">A customer pays, the money moves, and the order stays unpaid. I look for the code that lets this happen in shop plugins, billing systems and payment libraries, report it to the project, and send the fix where the project takes pull requests.</p>
 </header>
 
-<section>
-  <h2>Paid at the provider, pending on your side?</h2>
-  <p>A payment that sits in <code>pending</code> for hours is almost never stuck at the provider. The money moved, or didn't, within seconds. What is stuck is your knowledge of it: the callback carrying the final status was never applied. Between the provider and the row in your database there are seven places where that happens, and each one has its own check.</p>
-  <p>The map, with the incidents behind it: <a href="https://github.com/terminalstate/callback-audit/blob/main/docs/lost-callbacks.md">Seven places a webhook dies between the provider and your database</a>.</p>
-</section>
-
-<section>
-  <h2>Fixed upstream</h2>
-  <p>The same failures, found in open-source payment code and reproduced against each project's own code before they were reported. Of one hundred and twenty reports, fifty-eight are fixed, eighteen of them by my own pull requests, and eight more are in progress. A few of them:</p>
-  <ul class="cases">
-    <li><strong>Bagisto · Razorpay</strong>: the amount was truncated instead of rounded, so totals like ₹19.99 were charged and no order was placed. Fixed by my PR. <a href="https://github.com/bagisto/bagisto/pull/11524">PR&nbsp;#11524</a></li>
-    <li><strong>Paid Memberships Pro · Stripe</strong>: the webhook answered 200 when re-fetching the event from Stripe failed, so Stripe never redelivered it. Fixed by my PRs. <a href="https://github.com/strangerstudios/paid-memberships-pro/pull/3890">PR&nbsp;#3890</a> · <a href="https://github.com/strangerstudios/paid-memberships-pro/pull/3898">PR&nbsp;#3898</a></li>
-    <li><strong>Adyen for Magento 2 · split payments</strong>: orders failed with “Full order amount has not been authorized” because authorised amounts were compared at a different precision than they are stored. Fixed by Adyen on 28 Oct, released in 11.3.2 on 3 Nov. <a href="https://github.com/Adyen/adyen-magento2/issues/3352">#3352</a> · <a href="https://github.com/Adyen/adyen-magento2/pull/3397">fix&nbsp;#3397</a></li>
-    <li><strong>Nexi Checkout for WooCommerce</strong>: when the status request after a payment failed, nothing retried it, so a Swish payment whose buyer didn't come back to the shop was cancelled although the customer was charged. Fixed by the maintainers the same day, released in 2.14.9. <a href="https://github.com/krokedil/dibs-easy-for-woocommerce/issues/367">#367</a></li>
+<main class="wrap">
+<div class="board">
+  <div class="marks" aria-hidden="true">
+    <a class="f" href="https://github.com/django-oscar/django-oscar/pull/4674" tabindex="-1" data-n="django-oscar · order placement: fixed" title="django-oscar · order placement: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/lunarphp/lunar/issues/2781" tabindex="-1" data-n="Lunar · Stripe: fixed" title="Lunar · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/pronamic/wp-pronamic-pay-adyen/pull/49" tabindex="-1" data-n="Pronamic Pay · Adyen: fixed" title="Pronamic Pay · Adyen: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/Arsenal21/wp-express-checkout/issues/188" tabindex="-1" data-n="WP Express Checkout · Stripe: fixed" title="WP Express Checkout · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/paid-3d-secure-and-sepa-orders-stay-pending-on-hpos-stores/" tabindex="-1" data-n="PeachPay · Stripe: fixed" title="PeachPay · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/paypal-an-order-is-marked-paid-while-paypal-still-holds-the-payment/" tabindex="-1" data-n="Sunshine Photo Cart · PayPal: fixed" title="Sunshine Photo Cart · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/Arsenal21/simple-wp-shopping-cart/issues/150" tabindex="-1" data-n="Simple Shopping Cart · PayPal Standard: fixed" title="Simple Shopping Cart · PayPal Standard: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/liedekef/events-made-easy/issues/1085" tabindex="-1" data-n="Events Made Easy · Braintree: fixed" title="Events Made Easy · Braintree: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/paypal-files-are-delivered-when-the-capture-is-pending-or-declined/" tabindex="-1" data-n="Premium Packages · PayPal: fixed" title="Premium Packages · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/Arsenal21/simple-wp-shopping-cart/issues/147" tabindex="-1" data-n="Simple Shopping Cart · PayPal Checkout: fixed" title="Simple Shopping Cart · PayPal Checkout: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/paypal-money-is-taken-and-the-booking-is-rejected-when-the-capture-is-pending/" tabindex="-1" data-n="Booking Package · PayPal: fixed" title="Booking Package · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/liedekef/events-made-easy/issues/1083" tabindex="-1" data-n="Events Made Easy · PayPal: fixed" title="Events Made Easy · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/woocommerce/woocommerce-gateway-payfast/issues/519" tabindex="-1" data-n="Payfast for WooCommerce: fixed" title="Payfast for WooCommerce: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/sepa-payments-in-stripe-hosted-checkout-stay-authorized-after-the-money-arrives/" tabindex="-1" data-n="Paymattic · Stripe Hosted Checkout: fixed" title="Paymattic · Stripe Hosted Checkout: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/impress-org/givewp/issues/8528" tabindex="-1" data-n="GiveWP · Stripe: fixed" title="GiveWP · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/dj-stripe/dj-stripe/issues/2252" tabindex="-1" data-n="dj-stripe · Stripe subscriptions: fixed" title="dj-stripe · Stripe subscriptions: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/CommerceWeavers/SyliusTpayPlugin/issues/355" tabindex="-1" data-n="Tpay for Sylius · BLIK, cards, Google Pay, Apple Pay: fixed" title="Tpay for Sylius · BLIK, cards, Google Pay, Apple Pay: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/paid-orders-stay-pending-since-2-3-1-when-the-itn-amount-includes-the-fee/" tabindex="-1" data-n="Autopay dla WooCommerce · Autopay ITN: fixed" title="Autopay dla WooCommerce · Autopay ITN: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/LearnPress/learnpress/issues/650" tabindex="-1" data-n="LearnPress · PayPal subscriptions: fixed" title="LearnPress · PayPal subscriptions: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/Dokploy/dokploy/issues/5770" tabindex="-1" data-n="Dokploy Cloud · Stripe billing: fixed" title="Dokploy Cloud · Stripe billing: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/razorpay-payment-captured-but-no-booking-when-the-customer-does-not-return/" tabindex="-1" data-n="LatePoint · Razorpay: fixed" title="LatePoint · Razorpay: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/wagnerwagner/merx/releases/tag/1.10.5" tabindex="-1" data-n="Merx 1.x · PayPal: fixed" title="Merx 1.x · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="/upstream/" tabindex="-1" data-n="Paid Member Subscriptions · PayPal: fixed" title="Paid Member Subscriptions · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/plugins/formidable/#developers" tabindex="-1" data-n="Formidable Forms · PayPal: fixed" title="Formidable Forms · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/PAYONE-GmbH/magento-2/issues/639" tabindex="-1" data-n="PAYONE for Magento 2 · Prepayment: fixed" title="PAYONE for Magento 2 · Prepayment: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/blnkfinance/blnk/issues/413" tabindex="-1" data-n="Blnk · bulk transactions: fixed" title="Blnk · bulk transactions: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/wasp-lang/open-saas/issues/765" tabindex="-1" data-n="Open SaaS · Lemon Squeezy: fixed" title="Open SaaS · Lemon Squeezy: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/wasp-lang/open-saas/issues/755" tabindex="-1" data-n="Open SaaS · Lemon Squeezy: fixed" title="Open SaaS · Lemon Squeezy: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/paid-sepa-order-stays-on-hold-and-a-webhook-resend-does-not-fix-it/" tabindex="-1" data-n="Payment Plugins for Stripe WooCommerce: fixed" title="Payment Plugins for Stripe WooCommerce: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/flexprice/flexprice/issues/3222" tabindex="-1" data-n="Flexprice · Stripe: fixed" title="Flexprice · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/duncanmcclean/statamic-cargo/issues/355" tabindex="-1" data-n="Cargo · Mollie: fixed" title="Cargo · Mollie: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/spree/spree/issues/15132" tabindex="-1" data-n="Spree · payment webhooks (Stripe): fixed" title="Spree · payment webhooks (Stripe): fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/duncanmcclean/simple-commerce/issues/1312" tabindex="-1" data-n="Simple Commerce · Mollie and PayPal: fixed" title="Simple Commerce · Mollie and PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/Adyen/adyen-shopware6/issues/895" tabindex="-1" data-n="Adyen for Shopware 6: fixed" title="Adyen for Shopware 6: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/merchant_order-ipn-adds-1-00-per-payment-instead-of-the-coupon-amount/" tabindex="-1" data-n="Mercado Pago for WooCommerce: fixed" title="Mercado Pago for WooCommerce: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/woocommerce/woocommerce-gateway-stripe/issues/6130" tabindex="-1" data-n="WooCommerce Stripe Gateway · cancelled orders: fixed" title="WooCommerce Stripe Gateway · cancelled orders: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="/upstream/" tabindex="-1" data-n="Simple Membership · Stripe: fixed" title="Simple Membership · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="/upstream/" tabindex="-1" data-n="Paid Member Subscriptions · Stripe: fixed" title="Paid Member Subscriptions · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/lnbits/lnbits/pull/4275" tabindex="-1" data-n="LNbits · PayPal: fixed" title="LNbits · PayPal: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/bagisto/bagisto/issues/11523" tabindex="-1" data-n="Bagisto · Razorpay: fixed" title="Bagisto · Razorpay: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/strangerstudios/paid-memberships-pro/issues/3889" tabindex="-1" data-n="Paid Memberships Pro · Stripe: fixed" title="Paid Memberships Pro · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/FOSSBilling/FOSSBilling/issues/4522" tabindex="-1" data-n="FOSSBilling · Stripe: fixed" title="FOSSBilling · Stripe: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/FOSSBilling/FOSSBilling/issues/4540" tabindex="-1" data-n="FOSSBilling · Stripe currencies: fixed" title="FOSSBilling · Stripe currencies: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/lnbits/lnbits/issues/4245" tabindex="-1" data-n="LNbits · fiat payments: fixed" title="LNbits · fiat payments: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/PayU-EMEA/woo-payu-payment-gateway/issues/121" tabindex="-1" data-n="PayU for WooCommerce: fixed" title="PayU for WooCommerce: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/strangerstudios/pmpro-payfast/issues/113" tabindex="-1" data-n="Paid Memberships Pro · Payfast: fixed" title="Paid Memberships Pro · Payfast: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/invoiceninja/invoiceninja/issues/13394" tabindex="-1" data-n="Invoice Ninja · Razorpay: fixed" title="Invoice Ninja · Razorpay: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/getfider/fider/issues/1740" tabindex="-1" data-n="Fider · Stripe billing: fixed" title="Fider · Stripe billing: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://wordpress.org/support/topic/paypal-standard-failed-ipn-verification-answers-200-donation-stays-pending/" tabindex="-1" data-n="Charitable · PayPal Standard: fixed" title="Charitable · PayPal Standard: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/sumup/sumup-plugin-vendure/issues/48" tabindex="-1" data-n="SumUp for Vendure: fixed" title="SumUp for Vendure: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/Adyen/adyen-magento2/issues/3352" tabindex="-1" data-n="Adyen for Magento 2 · split payments: fixed" title="Adyen for Magento 2 · split payments: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/krokedil/dibs-easy-for-woocommerce/issues/367" tabindex="-1" data-n="Nexi Checkout for WooCommerce: fixed" title="Nexi Checkout for WooCommerce: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/vippsas/vipps-woocommerce/issues/420" tabindex="-1" data-n="Vipps MobilePay for WooCommerce · subscriptions: fixed" title="Vipps MobilePay for WooCommerce · subscriptions: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/invoiceninja/invoiceninja/issues/13343" tabindex="-1" data-n="Invoice Ninja · SEPA, BACS, ACH, GoCardless: fixed" title="Invoice Ninja · SEPA, BACS, ACH, GoCardless: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/btcpayserver/woocommerce-greenfield-plugin/issues/93" tabindex="-1" data-n="BTCPay for WooCommerce: fixed" title="BTCPay for WooCommerce: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/bagisto/bagisto/issues/11531" tabindex="-1" data-n="Bagisto · PayPal Standard: fixed" title="Bagisto · PayPal Standard: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/invoiceninja/invoiceninja/issues/13341" tabindex="-1" data-n="Invoice Ninja · Stripe iDEAL, Bancontact, Klarna: fixed" title="Invoice Ninja · Stripe iDEAL, Bancontact, Klarna: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/jazzband/django-payments/issues/499" tabindex="-1" data-n="django-payments · Sage Pay: fixed" title="django-payments · Sage Pay: fixed"><svg><use href="#f"/></svg></a>
+    <a class="f" href="https://github.com/odoo/odoo/issues/290678" tabindex="-1" data-n="Odoo · Mollie: fixed" title="Odoo · Mollie: fixed"><svg><use href="#f"/></svg></a>
+    <a class="p" href="https://github.com/Arsenal21/wp-express-checkout/pull/192" tabindex="-1" data-n="WP Express Checkout · PayPal: confirmed, fix in progress" title="WP Express Checkout · PayPal: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://wordpress.org/support/topic/renewal-that-fails-days-later-keeps-the-subscription-active/" tabindex="-1" data-n="Sublium Subscriptions · SEPA and PayPal renewals: confirmed, fix in progress" title="Sublium Subscriptions · SEPA and PayPal renewals: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://wordpress.org/support/topic/paypal-donation-stays-pending-after-the-money-is-taken/" tabindex="-1" data-n="SureDonation · PayPal: confirmed, fix in progress" title="SureDonation · PayPal: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://github.com/mollie/WooCommerce/issues/1304" tabindex="-1" data-n="Mollie for WooCommerce: confirmed, fix in progress" title="Mollie for WooCommerce: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://github.com/medusajs/medusa/issues/17261" tabindex="-1" data-n="Medusa · Stripe: confirmed, fix in progress" title="Medusa · Stripe: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://github.com/hexclave/hexclave/issues/2131" tabindex="-1" data-n="Hexclave (formerly Stack Auth) · payments: confirmed, fix in progress" title="Hexclave (formerly Stack Auth) · payments: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://github.com/paynl/magento2-plugin/issues/248" tabindex="-1" data-n="Pay. for Magento 2: confirmed, fix in progress" title="Pay. for Magento 2: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://github.com/wagnerwagner/merx/issues/89" tabindex="-1" data-n="Merx · Stripe iDEAL: confirmed, fix in progress" title="Merx · Stripe iDEAL: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="p" href="https://wordpress.org/support/topic/a-stripe-payment-is-only-recorded-if-the-buyer-returns-to-the-site/" tabindex="-1" data-n="Better Payment · Stripe: confirmed, fix in progress" title="Better Payment · Stripe: confirmed, fix in progress"><svg><use href="#p"/></svg></a>
+    <a class="w" href="https://github.com/django-oscar/django-oscar/pull/4686" tabindex="-1" data-n="django-oscar · vouchers: reported, waiting" title="django-oscar · vouchers: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/stripe-checkout-a-bank-debit-gets-the-receipt-before-the-money-arrives/" tabindex="-1" data-n="WP Full Pay · Stripe Checkout: reported, waiting" title="WP Full Pay · Stripe Checkout: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/paid-pix-and-afterpay-orders-get-cancelled-if-the-buyer-doesnt-return/" tabindex="-1" data-n="FunnelKit Payment Gateway for Stripe WooCommerce: reported, waiting" title="FunnelKit Payment Gateway for Stripe WooCommerce: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/Payum/Payum/pull/1148" tabindex="-1" data-n="Payum 2.x · PayPal and Authorize.Net: reported, waiting" title="Payum 2.x · PayPal and Authorize.Net: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/lnbits/withdraw/issues/27" tabindex="-1" data-n="LNbits · withdraw vouchers: reported, waiting" title="LNbits · withdraw vouchers: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/solidusio/solidus/pull/6812" tabindex="-1" data-n="Solidus · reimbursements: reported, waiting" title="Solidus · reimbursements: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/wpswings/wallet-system-for-woocommerce/issues/249" tabindex="-1" data-n="Wallet System for WooCommerce · refunded top-ups: reported, waiting" title="Wallet System for WooCommerce · refunded top-ups: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/wpswings/subscriptions-for-woocommerce/issues/329" tabindex="-1" data-n="Subscriptions for WooCommerce · Membership Plans: reported, waiting" title="Subscriptions for WooCommerce · Membership Plans: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/Arsenal21/stripe-payments/issues/296" tabindex="-1" data-n="Accept Stripe Payments: reported, waiting" title="Accept Stripe Payments: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/convenience-store-payments-are-never-recorded-and-the-slot-stays-taken/" tabindex="-1" data-n="Booking Package · Stripe convenience store: reported, waiting" title="Booking Package · Stripe convenience store: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/wpswings/wallet-system-for-woocommerce/issues/247" tabindex="-1" data-n="Wallet System for WooCommerce · wallet top-ups: reported, waiting" title="Wallet System for WooCommerce · wallet top-ups: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/paypal-standard-paid-order-stays-pending-when-the-ipn-check-fails/" tabindex="-1" data-n="RestroPress · PayPal Standard: reported, waiting" title="RestroPress · PayPal Standard: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/wpswings/subscriptions-for-woocommerce/issues/316" tabindex="-1" data-n="Subscriptions for WooCommerce · PayPal: reported, waiting" title="Subscriptions for WooCommerce · PayPal: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/paypal-standard-bookings-are-never-recorded-since-12-0-4/" tabindex="-1" data-n="WP Travel · PayPal Standard: reported, waiting" title="WP Travel · PayPal Standard: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/AyeCode/invoicing/issues/1001" tabindex="-1" data-n="GetPaid · Authorize.Net: reported, waiting" title="GetPaid · Authorize.Net: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/themegrill/user-registration/issues/1614" tabindex="-1" data-n="User Registration · Stripe: reported, waiting" title="User Registration · Stripe: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/ThimPressWP/wp-hotel-booking/issues/28" tabindex="-1" data-n="WP Hotel Booking · PayPal Standard: reported, waiting" title="WP Hotel Booking · PayPal Standard: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/202ecommerce/braintreeofficial/issues/42" tabindex="-1" data-n="Braintree for PrestaShop · card payments: reported, waiting" title="Braintree for PrestaShop · card payments: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/dj-stripe/dj-stripe/issues/2263" tabindex="-1" data-n="dj-stripe · webhooks: reported, waiting" title="dj-stripe · webhooks: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/CommerceWeavers/SyliusTpayPlugin/issues/359" tabindex="-1" data-n="Tpay for Sylius · refunds: reported, waiting" title="Tpay for Sylius · refunds: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/Invertus/saferpayofficial/issues/377" tabindex="-1" data-n="Saferpay for PrestaShop · Payment Page: reported, waiting" title="Saferpay for PrestaShop · Payment Page: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/spree/spree_paypal_checkout/issues/20" tabindex="-1" data-n="Spree PayPal Checkout 0.7.1 · Spree 5.x: reported, waiting" title="Spree PayPal Checkout 0.7.1 · Spree 5.x: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/paid-paypal-booking-turns-abandoned-and-the-room-goes-back-on-sale/" tabindex="-1" data-n="MotoPress Hotel Booking · PayPal: reported, waiting" title="MotoPress Hotel Booking · PayPal: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/zencart/paypalr/issues/51" tabindex="-1" data-n="Zen Cart · PayPal RESTful: reported, waiting" title="Zen Cart · PayPal RESTful: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/weDevsOfficial/wp-user-frontend/pull/1872#issuecomment-6555702378" tabindex="-1" data-n="WP User Frontend · PayPal: reported, waiting" title="WP User Frontend · PayPal: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/solidusio/solidus_stripe/issues/339" tabindex="-1" data-n="solidus_stripe: reported, waiting" title="solidus_stripe: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/getlago/lago-api/issues/6974" tabindex="-1" data-n="Lago · Flutterwave: reported, waiting" title="Lago · Flutterwave: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/formancehq/payments/issues/839" tabindex="-1" data-n="Formance Payments · payment initiations: reported, waiting" title="Formance Payments · payment initiations: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/getlago/lago-api/issues/6960" tabindex="-1" data-n="Lago · Adyen chargebacks: reported, waiting" title="Lago · Adyen chargebacks: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/liberapay/liberapay.com/issues/2827" tabindex="-1" data-n="Liberapay · Stripe transfers: reported, waiting" title="Liberapay · Stripe transfers: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/formancehq/payments/issues/838" tabindex="-1" data-n="Formance Payments · Column: reported, waiting" title="Formance Payments · Column: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/opencollective/opencollective/issues/9041" tabindex="-1" data-n="Open Collective · Stripe SEPA/ACH/Bacs: reported, waiting" title="Open Collective · Stripe SEPA/ACH/Bacs: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/saleor/apps/issues/2448" tabindex="-1" data-n="Saleor · Stripe app: reported, waiting" title="Saleor · Stripe app: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/ghostfolio/ghostfolio/issues/8318" tabindex="-1" data-n="Ghostfolio · Premium via Stripe: reported, waiting" title="Ghostfolio · Premium via Stripe: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/payment-approved-after-the-order-was-cancelled-is-silently-ignored/" tabindex="-1" data-n="Mercado Pago for WooCommerce · cancelled orders: reported, waiting" title="Mercado Pago for WooCommerce · cancelled orders: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/Nuvei/nuvei-plugin-woocommerce/issues/19" tabindex="-1" data-n="Nuvei Payments for WooCommerce: reported, waiting" title="Nuvei Payments for WooCommerce: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://wordpress.org/support/topic/stripe-bug-failed-validation-loses-paymentintent-charging-the-buyer-twice/" tabindex="-1" data-n="Contact Form 7 · Stripe: reported, waiting" title="Contact Form 7 · Stripe: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/strangerstudios/pmpro-paypal/issues/21" tabindex="-1" data-n="Paid Memberships Pro · PayPal: reported, waiting" title="Paid Memberships Pro · PayPal: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/formancehq/payments/issues/835" tabindex="-1" data-n="Formance Payments · Column: reported, waiting" title="Formance Payments · Column: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/liberapay/liberapay.com/issues/2731#issuecomment-6358820679" tabindex="-1" data-n="Liberapay · PayPal: reported, waiting" title="Liberapay · PayPal: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/hackclub/hcb/issues/15398" tabindex="-1" data-n="HCB (Hack Club) · recurring donations: reported, waiting" title="HCB (Hack Club) · recurring donations: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/paytrail/paytrail-for-woocommerce/issues/247" tabindex="-1" data-n="Paytrail for WooCommerce · manual invoice activation: reported, waiting" title="Paytrail for WooCommerce · manual invoice activation: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/gocardless/woocommerce-gateway-gocardless/issues/208" tabindex="-1" data-n="GoCardless for WooCommerce · Pay by Bank: reported, waiting" title="GoCardless for WooCommerce · Pay by Bank: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/PaystackOSS/woo-paystack/issues/147#issuecomment-6332103424" tabindex="-1" data-n="Paystack for WooCommerce: reported, waiting" title="Paystack for WooCommerce: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/Flutterwave/Woocommerce-v2/issues/105" tabindex="-1" data-n="Flutterwave for WooCommerce: reported, waiting" title="Flutterwave for WooCommerce: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/stripe/sync-engine/issues/353" tabindex="-1" data-n="stripe/sync-engine: reported, waiting" title="stripe/sync-engine: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/amzn/amazon-payments-magento-2-plugin/issues/1304" tabindex="-1" data-n="Amazon Pay for Magento 2: reported, waiting" title="Amazon Pay for Magento 2: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/checkout/checkout-woocommerce-plugin/issues/431" tabindex="-1" data-n="Checkout.com for WooCommerce: reported, waiting" title="Checkout.com for WooCommerce: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/akaunting/module-paypal-standard/issues/8" tabindex="-1" data-n="Akaunting · PayPal Standard: reported, waiting" title="Akaunting · PayPal Standard: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/evershopcommerce/evershop/issues/1112" tabindex="-1" data-n="EverShop · Stripe refunds: reported, waiting" title="EverShop · Stripe refunds: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/Paymenter/Paymenter/issues/1378" tabindex="-1" data-n="Paymenter · Stripe SEPA Direct Debit: reported, waiting" title="Paymenter · Stripe SEPA Direct Debit: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/woocommerce/woocommerce-paypal-payments/issues/4798" tabindex="-1" data-n="WooCommerce PayPal Payments · iDEAL and other local methods: reported, waiting" title="WooCommerce PayPal Payments · iDEAL and other local methods: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/mollie/laravel-cashier-mollie/issues/330" tabindex="-1" data-n="Laravel Cashier Mollie: reported, waiting" title="Laravel Cashier Mollie: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/odoo/odoo/issues/293901" tabindex="-1" data-n="Odoo · Mercado Pago: reported, waiting" title="Odoo · Mercado Pago: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/spookylukey/django-paypal/issues/299" tabindex="-1" data-n="django-paypal: reported, waiting" title="django-paypal: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/django-oscar/django-oscar-paypal/issues/302" tabindex="-1" data-n="django-oscar-paypal: reported, waiting" title="django-oscar-paypal: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/razorpay/razorpay-woocommerce/issues/670" tabindex="-1" data-n="Razorpay for WooCommerce: reported, waiting" title="Razorpay for WooCommerce: reported, waiting"><svg><use href="#w"/></svg></a>
+    <a class="w" href="https://github.com/woocommerce/woocommerce-gateway-stripe/issues/4150" tabindex="-1" data-n="WooCommerce Stripe Gateway: reported, waiting" title="WooCommerce Stripe Gateway: reported, waiting"><svg><use href="#w"/></svg></a>
+  </div>
+  <p class="which" id="which" aria-hidden="true">Each mark is one report and opens it.</p>
+  <ul class="key">
+    <li><svg class="f" aria-hidden="true"><use href="#f"/></svg><b>59 fixed</b><span>19 of them by my own pull requests</span></li>
+    <li><svg class="p" aria-hidden="true"><use href="#p"/></svg><b>9 confirmed</b><span>the fix is in progress</span></li>
+    <li><svg class="w" aria-hidden="true"><use href="#w"/></svg><b>58 reported</b><span>waiting for the maintainers</span></li>
   </ul>
-  <p class="more"><a href="/upstream/">All one hundred and twenty, and what happened to each</a></p>
-</section>
+</div>
 
 <section>
-  <h2>Work</h2>
-  <ul class="services">
-    <li id="audit">
-      <h3>Callback delivery audit</h3>
-      <div class="terms">5–7 days · $2,500–4,000</div>
-      <p>Read-only: your logs, exports and database. Nothing is written and nothing is deployed. You get a document: where callbacks are lost, what to fix now, what can wait, and where the same thing will break again in six months.</p>
+  <h2>Recently fixed</h2>
+  <ul class="fixes">
+    <li>
+      <div><strong>django-oscar</strong><span class="with">order placement</span></div>
+      <div>When the confirmation e-mail could not be sent, the customer was told the order had failed, although it was placed and paid for. Trying again took the payment a second time.</div>
+      <div class="how">My pull request, merged on 24 December. <a href="https://github.com/django-oscar/django-oscar/pull/4674">#4674</a></div>
     </li>
     <li>
-      <h3>Discrepancy forensics</h3>
-      <div class="terms">1–2 weeks · $3,000–6,000</div>
-      <p>When the money doesn't add up between the provider, your ledger and the bank. The cause, confirmed on your data rather than argued from the code, and a read-only check you keep running afterwards. The check is open: <a href="https://github.com/terminalstate/payout-bridge">payout-bridge</a>.</p>
+      <div><strong>Pronamic Pay</strong><span class="with">Adyen</span></div>
+      <div>When the first attempt was refused and the buyer paid on the second, the payment stayed failed.</div>
+      <div class="how">My pull request, released in 5.1.1 on 21 December. <a href="https://github.com/pronamic/wp-pronamic-pay-adyen/pull/49">#49</a></div>
     </li>
     <li>
-      <h3>Payment provider integration</h3>
-      <div class="terms">2–4 weeks · $6,000–12,000</div>
-      <p>A new provider in production: webhook signatures per its docs, a status mapping that covers every combination it sends, a second path to the final status besides the callback, tests on real samples, and a runbook.</p>
+      <div><strong>WP Express Checkout</strong><span class="with">Stripe</span></div>
+      <div>A buyer who closed the tab after paying got no order, no e-mail and no download link.</div>
+      <div class="how">My pull request, merged on 21 December. <a href="https://github.com/Arsenal21/wp-express-checkout/pull/189">#189</a></div>
     </li>
     <li>
-      <h3>Incident retainer</h3>
-      <div class="terms">$2,000–4,000 a month</div>
-      <p>A set number of hours each month for stuck payments, queues and the database under payment load.</p>
+      <div><strong>Lunar</strong><span class="with">Stripe</span></div>
+      <div>One failed request to Stripe, and a paid order was never placed.</div>
+      <div class="how">Fixed by the maintainer on 21 December. <a href="https://github.com/lunarphp/lunar/pull/2977">#2977</a></div>
+    </li>
+    <li>
+      <div><strong>Events Made Easy</strong><span class="with">Braintree</span></div>
+      <div>Bookings were marked paid, but Braintree was never asked to collect the money.</div>
+      <div class="how">Fixed by the maintainer the day it was reported, 15 December. <a href="https://github.com/liedekef/events-made-easy/pull/1088">#1088</a></div>
     </li>
   </ul>
-  <p class="muted" style="margin-top:1rem">Diagnostics are fixed-price, 50% upfront. The first stage needs read-only access only.</p>
+  <p class="after">Fixed earlier in Adyen for Magento 2, WooCommerce Stripe Gateway, Paid Memberships Pro, GiveWP, Odoo, Spree, Bagisto, LNbits, Invoice Ninja, BTCPay for WooCommerce and others. <a href="/upstream/">All 126 reports, and what happened to each</a></p>
+</section>
+
+
+<section>
+  <h2>If I opened an issue in your project</h2>
+  <ul class="plain">
+    <li>I reproduced it against your code first. The few reports I only found by reading say so.</li>
+    <li>Anything a stranger could abuse goes to you in private, not into a public issue.</li>
+    <li>Where you take pull requests, I send one with tests in your own suite and answer the review.</li>
+    <li>When the fix is released, I check that version and write the result on the <a href="/upstream/">list</a>.</li>
+    <li>If you would rather not get reports from me, say so and I stop.</li>
+  </ul>
+</section>
+
+<section id="stuck">
+  <h2>Paid at the provider, still pending in your shop?</h2>
+  <p>The money usually moved within seconds. What got lost is the message about it, and there are <a href="https://github.com/terminalstate/callback-audit/blob/main/docs/lost-callbacks.md">seven places where that happens</a>, each with its own check. <a href="/patterns/">Common bugs</a> describes the signs to look for on your side.</p>
+  <p>If that does not settle it, write to <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a> with the symptom and the id of one payment. Please don't send passwords, keys or card data. I also take paid work on payment integrations, at the same address.</p>
 </section>
 
 <section>
-  <h2>How an audit starts</h2>
-  <ol class="steps">
-    <li>You describe the symptom and send the id of one stuck payment. I reply with which of the seven places it usually is, and what I would need to read.</li>
-    <li>You export what you can: payments and their status history, inbound webhook logs, delivery attempts. <a href="https://github.com/terminalstate/callback-audit">callback-audit</a> runs the first pass on those files, on your side if you prefer.</li>
-    <li>Within a week: the document, and a walk-through of it.</li>
-  </ol>
+  <h2>Open tools and measurements</h2>
+  <dl class="tools">
+    <dt><a href="https://github.com/terminalstate/callback-audit">callback-audit</a></dt>
+    <dd>Reads your exported payments and webhook logs and says where the notifications get lost. Read-only.</dd>
+    <dt><a href="https://github.com/terminalstate/payout-bridge">payout-bridge</a></dt>
+    <dd>Follows the money from your ledger through the Stripe or Adyen report to the bank statement and names every difference.</dd>
+    <dt><a href="https://github.com/terminalstate/double-take">double-take</a></dt>
+    <dd>What an AI agent does when a payment call times out. Money moved twice in 70 of 600 trials.</dd>
+    <dt><a href="https://github.com/terminalstate/extraction-bench">extraction-bench</a></dt>
+    <dd>Six models on one contract-extraction task: the accuracy was a tie, the cost was 35 times apart.</dd>
+    <dt><a href="https://github.com/terminalstate/model-call">model-call</a></dt>
+    <dd>Asks a model for JSON, checks it, repairs its shape, and stops at a cost ceiling.</dd>
+  </dl>
+  <p class="after">The studies behind the last three are on the <a href="/ai/">AI studies</a> page.</p>
 </section>
-
-<section>
-  <h2>Public work</h2>
-  <p><a href="https://github.com/terminalstate/callback-audit">callback-audit</a> is a read-only tool that runs the checks that can be run from exports and tells you which place to look at next. MIT-licensed.</p>
-  <p><a href="https://github.com/terminalstate/payout-bridge">payout-bridge</a> walks from your ledger to the provider's report (Stripe, Adyen) to the bank statement and names every difference: payments still pending on your side, refunds and disputes your books never saw, double charges, fees above the contract, payouts that arrived short or not at all. Read-only, MIT-licensed.</p>
-  <p><strong>AI integration.</strong> The same discipline, applied to model APIs. Six models on one contract-extraction task: accuracy a tie, cost 35× apart, most errors from the labels — <a href="https://github.com/terminalstate/extraction-bench">extraction-bench</a>. More on the <a href="/ai/">AI integration</a> page.</p>
-</section>
-
-<section>
-  <h2>Contact</h2>
-  <p>Email: <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a>. A symptom and one payment id are enough to start.</p>
-</section>
+</main>
 
 <footer>
-  <p>terminalstate · no cookies · page-view counts via Cloudflare Web Analytics · <a href="https://github.com/terminalstate">GitHub</a></p>
+  <div class="wrap">
+    <span>terminalstate</span>
+    <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a>
+    <a href="https://github.com/terminalstate">GitHub</a>
+    <span>No cookies. Page views are counted with Cloudflare Web Analytics.</span>
+  </div>
 </footer>
-</main>
+<script>
+  (function () {
+    var out = document.getElementById('which'), rest = out.textContent;
+    document.querySelectorAll('.marks a').forEach(function (a) {
+      a.addEventListener('mouseenter', function () { out.textContent = a.dataset.n; });
+      a.addEventListener('mouseleave', function () { out.textContent = rest; });
+    });
+  })();
+</script>
 <!-- Cloudflare Web Analytics: cookieless page-view counts --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "38f39629fb624caf996b6c0f8fb54e84"}'></script>
 </body>
 </html>

@@ -47,14 +47,16 @@
   a:hover { text-decoration-thickness: 2px; }
   code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
   header { margin-bottom: 2.5rem; }
-  .brand { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 600; }
+  .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 600; color: var(--fg); text-decoration: none; }
   .brand svg { width: 2.6rem; height: 1.16rem; flex: none; }
   .brand circle.start { fill: var(--accent); }
   .brand line.path { stroke: var(--accent); }
   .brand circle.ring { stroke: var(--fg); }
   .brand circle.dot { fill: var(--fg); }
-  .nav { font-size: 0.95rem; margin-top: 0.5rem; }
-  .nav a { color: var(--muted); }
+  nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; font-size: 0.95rem; margin-top: 0.7rem; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--fg); text-decoration: underline; }
+  nav a[aria-current] { color: var(--fg); }
   h1 { font-size: clamp(1.9rem, 5vw, 2.5rem); line-height: 1.2; margin: 1.6rem 0 1rem; letter-spacing: -0.01em; }
   h2 { font-size: 1.25rem; margin: 3rem 0 0.8rem; padding-top: 1.6rem; border-top: 1px solid var(--rule); }
   p { margin: 0 0 1rem; }
@@ -71,13 +73,13 @@
 <body>
 <main>
 <header>
-  <div class="brand">
+  <a class="brand" href="/">
     <svg viewBox="0 0 36 16" aria-hidden="true"><circle class="start" cx="3.4" cy="8" r="3.1"/><line class="path" x1="5.6" y1="8" x2="16.6" y2="8" stroke-width="2.6" stroke-linecap="round"/><circle class="ring" cx="28.2" cy="8" r="6.3" fill="none" stroke-width="1.9"/><circle class="dot" cx="28.2" cy="8" r="3.3"/></svg>
     <span class="mono">terminalstate</span>
-  </div>
-  <div class="nav"><a href="/">Payments</a> · <a href="/ai/">AI integration</a> · <a href="/upstream/">Fixed upstream</a> · Common bugs</div>
+  </a>
+  <nav aria-label="Site"><a href="/upstream/">All reports</a> <a href="/patterns/" aria-current="page">Common bugs</a> <a href="/ai/">AI studies</a> <a href="https://github.com/terminalstate">GitHub</a></nav>
   <h1>How payment integrations break</h1>
-  <p class="lead">The same small set of failures turns up across providers and stacks. They sit between the provider and your database, not in a language or a framework, so WooCommerce and Magento, Odoo and Medusa, and custom backends fail the same way. Here they are in plain terms, with how to tell whether yours has one. The real cases behind each are on the <a href="/upstream/">fixed upstream</a> page.</p>
+  <p class="lead">The same small set of failures turns up across providers and stacks. They sit between the provider and your database, not in a language or a framework, so WooCommerce and Magento, Odoo and Medusa, and custom backends fail the same way. Here they are in plain terms, with how to tell whether yours has one. The real cases behind each are on the <a href="/upstream/">list of reports</a>.</p>
 </header>
 
 <section>
@@ -123,7 +125,7 @@
 
 <section>
   <h2>Recognise one of these?</h2>
-  <p>Each is a real case in the <a href="/upstream/">list of bugs fixed upstream</a>, found in open-source payment code and reproduced against it before it was reported. The same checks, run read-only on your own logs and database, are a <a href="/#audit">callback delivery audit</a>. A symptom and one payment id are enough to start: <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a>.</p>
+  <p>Each comes from real cases on the <a href="/upstream/">list of reports</a>, found in open-source payment code. <a href="/#stuck">Where to look first</a> is on the front page. If that does not settle it, write to <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a> with the symptom and the id of one payment.</p>
 </section>
 
 <footer>

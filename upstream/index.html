@@ -47,14 +47,16 @@
   a:hover { text-decoration-thickness: 2px; }
   code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
   header { margin-bottom: 2.5rem; }
-  .brand { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 600; }
+  .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 600; color: var(--fg); text-decoration: none; }
   .brand svg { width: 2.6rem; height: 1.16rem; flex: none; }
   .brand circle.start { fill: var(--accent); }
   .brand line.path { stroke: var(--accent); }
   .brand circle.ring { stroke: var(--fg); }
   .brand circle.dot { fill: var(--fg); }
-  .nav { font-size: 0.95rem; margin-top: 0.5rem; }
-  .nav a { color: var(--muted); }
+  nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; font-size: 0.95rem; margin-top: 0.7rem; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--fg); text-decoration: underline; }
+  nav a[aria-current] { color: var(--fg); }
   h1 { font-size: clamp(1.9rem, 5vw, 2.5rem); line-height: 1.2; margin: 1.6rem 0 1rem; letter-spacing: -0.01em; }
   h2 { font-size: 1.25rem; margin: 3rem 0 0.8rem; padding-top: 1.6rem; border-top: 1px solid var(--rule); }
   p { margin: 0 0 1rem; }
@@ -76,19 +78,20 @@
 <body>
 <main>
 <header>
-  <div class="brand">
+  <a class="brand" href="/">
     <svg viewBox="0 0 36 16" aria-hidden="true"><circle class="start" cx="3.4" cy="8" r="3.1"/><line class="path" x1="5.6" y1="8" x2="16.6" y2="8" stroke-width="2.6" stroke-linecap="round"/><circle class="ring" cx="28.2" cy="8" r="6.3" fill="none" stroke-width="1.9"/><circle class="dot" cx="28.2" cy="8" r="3.3"/></svg>
     <span class="mono">terminalstate</span>
-  </div>
-  <div class="nav"><a href="/">Payments</a> · <a href="/ai/">AI integration</a> · Fixed upstream · <a href="/patterns/">Common bugs</a></div>
-  <h1>Fixed upstream</h1>
-  <p class="lead">Bugs in open-source payment code where a payment ends in the wrong state: the customer is charged and gets no order, or the webhook is acknowledged and the provider stops retrying. Each was reproduced against the project's own code before it was reported, with a test in the project's suite or a harness in <a href="https://github.com/terminalstate/callback-audit/tree/main/repro">callback-audit</a>.</p>
-  <p class="muted">Status as of 22 December 2026.</p>
+  </a>
+  <nav aria-label="Site"><a href="/upstream/" aria-current="page">All reports</a> <a href="/patterns/">Common bugs</a> <a href="/ai/">AI studies</a> <a href="https://github.com/terminalstate">GitHub</a></nav>
+  <h1>All reports, and what happened to each</h1>
+  <p class="lead">Bugs in open-source payment code where a payment ends in the wrong state: the customer is charged and gets no order, or the webhook is acknowledged and the provider stops retrying. Except for the few marked as found by reading, each was reproduced against the project's own code before it was reported, with a test in the project's suite or a harness in <a href="https://github.com/terminalstate/callback-audit/tree/main/repro">callback-audit</a>.</p>
+  <p class="muted">Status as of 26 December 2026.</p>
 </header>
 
 <section>
-  <h2>Fixed (58)</h2>
+  <h2>Fixed (59)</h2>
   <ul class="cases">
+    <li><strong>django-oscar · order placement</strong>: if the order confirmation e-mail cannot be sent (the mail server is down for a moment), the error escapes into the handler meant for orders that were never created, so the customer is told the order failed and gets the basket back, although the order was placed and paid for; trying again takes the payment a second time. <span class="st">Fixed by my PR, merged on 24 Dec, not yet released: a failed confirmation e-mail is logged and the customer goes on to the thank-you page. It closed two open issues, #3768 and #3952.</span> <a href="https://github.com/django-oscar/django-oscar/pull/4674">pull request</a></li>
     <li><strong>Lunar · Stripe</strong>: when listing the payment's charges from Stripe fails once, the paid order is not placed and the payment is marked processed, so no retry places it. <span class="st">Fixed by the maintainer on 21 Dec, not yet released: a temporary Stripe error no longer marks the payment processed, so a retry or the webhook places the order.</span> <a href="https://github.com/lunarphp/lunar/issues/2781">#2781</a> · <a href="https://github.com/lunarphp/lunar/pull/2977">fix #2977</a></li>
     <li><strong>Pronamic Pay · Adyen</strong>: since 5.0.0 a payment notification is refused when its PSP reference differs from the one already saved, so when a first attempt is refused and the buyer pays on a second one, the successful payment is ignored and stays failed. <span class="st">Fixed by my PR, merged on 21 Dec and released in 5.1.1 the same day. The maintainer followed up with two more cases of the same kind.</span> <a href="https://github.com/pronamic/wp-pronamic-pay-adyen/pull/49">PR #49</a> · <a href="https://github.com/pronamic/wp-pronamic-pay-adyen/pull/50">follow-up #50</a></li>
     <li><strong>WP Express Checkout · Stripe</strong>: the order is created only when the buyer’s browser lands on the success URL and the plugin has no Stripe webhook, so a buyer who closes the tab after paying, or pays with SEPA Direct Debit (the session comes back unpaid and the page answers 500), is charged and gets no order, e-mail or download link. <span class="st">Fixed by my PR, merged on 21 Dec, not yet released: with the new optional webhook turned on, the order is created when Stripe reports the payment, also for SEPA Direct Debit, and a return and a webhook that arrive together create one order.</span> <a href="https://github.com/Arsenal21/wp-express-checkout/issues/188">#188</a> · <a href="https://github.com/Arsenal21/wp-express-checkout/pull/189">PR #189</a></li>
@@ -152,8 +155,9 @@
 </section>
 
 <section>
-  <h2>Confirmed, fix in progress (8)</h2>
+  <h2>Confirmed, fix in progress (9)</h2>
   <ul class="cases">
+    <li><strong>WP Express Checkout · PayPal</strong>: the plugin reads the status of the PayPal order and never the status of its capture, so a payment PayPal still holds (under review, a currency the seller has to accept) is recorded as paid and the buyer gets the download link. <span class="st">Confirmed by the developer on 25 Dec, who asked for two additions to my PR. Both are done: the seller is told that the payment is pending, and the order is completed when the shop marks it as paid.</span> <a href="https://github.com/Arsenal21/wp-express-checkout/pull/192">PR #192</a></li>
     <li><strong>Sublium Subscriptions · SEPA and PayPal renewals</strong>: a renewal that is accepted and fails days later (a bounced SEPA debit, a PayPal capture held for review and then denied) fails only the order, while the subscription stays Active for the period that was never paid and the next renewal moves the date on. <span class="st">Reported against 1.2.1 on the WordPress.org support forum: the plugin has no public repository. On 22 Dec their team wrote that they reproduced both cases and that the fix is coming in the next release.</span> <a href="https://wordpress.org/support/topic/renewal-that-fails-days-later-keeps-the-subscription-active/">forum topic</a></li>
     <li><strong>SureDonation · PayPal</strong>: when the capture succeeds at PayPal but the answer never reaches the site, the donor is told the payment could not be completed, and the webhook meant as a backup looks the donation up by an id that was never saved, so the paid donation stays pending with no receipt and a donor who tries again pays twice. <span class="st">Confirmed by the developer on 14 Dec for both PayPal and Stripe: the PayPal fix, where the webhook finds the donation and completes it, is in review. Reported on the WordPress.org support forum: the plugin has no public repository.</span> <a href="https://wordpress.org/support/topic/paypal-donation-stays-pending-after-the-money-is-taken/">forum topic</a></li>
     <li><strong>Mollie for WooCommerce</strong>: the REST webhook answers 200 when the payment status can't be fetched, so Mollie stops retrying and paid orders stay pending. <span class="st">Confirmed by Mollie; they are preparing a patch.</span> <a href="https://github.com/mollie/WooCommerce/issues/1304">#1304</a> · <a href="https://github.com/terminalstate/callback-audit/blob/main/docs/case-mollie-woocommerce-200.md">case</a></li>
@@ -166,10 +170,14 @@
 </section>
 
 <section>
-  <h2>Reported, waiting for the maintainers (54)</h2>
+  <h2>Reported, waiting for the maintainers (58)</h2>
   <ul class="cases">
+    <li><strong>django-oscar · vouchers</strong>: a single-use voucher can be used up by another order while it is in somebody’s basket, and it is checked again only after the payment, so the customer is charged and the order is refused with “This voucher has already been used”. <span class="st">Pull request with tests in their suite.</span> <a href="https://github.com/django-oscar/django-oscar/pull/4686">PR #4686</a></li>
+    <li><strong>WP Full Pay · Stripe Checkout</strong>: a payment made with SEPA Direct Debit or another method that confirms later is treated as paid when the buyer returns from Stripe, so the receipt, the merchant’s webhook and the form’s paid page all come before the money, and if the debit fails nothing takes them back. <span class="st">Reported against 8.6.3 on the WordPress.org support forum: the plugin has no public repository.</span> <a href="https://wordpress.org/support/topic/stripe-checkout-a-bank-debit-gets-the-receipt-before-the-money-arrives/">forum topic</a></li>
+    <li><strong>FunnelKit Payment Gateway for Stripe WooCommerce</strong>: an order paid with Pix, Afterpay, Affirm or EPS stays pending when the buyer doesn’t return to the store, because the webhook skips those methods, and WooCommerce then cancels the paid order. <span class="st">Reported against 1.18.0.2 on the WordPress.org support forum.</span> <a href="https://wordpress.org/support/topic/paid-pix-and-afterpay-orders-get-cancelled-if-the-buyer-doesnt-return/">forum topic</a></li>
+    <li><strong>Payum 2.x · PayPal and Authorize.Net</strong>: result codes arrive as strings and are compared with integers, so an approved PayPal Pro Checkout or Authorize.Net AIM payment gets the status “unknown”, and a buyer who did not approve an Express Checkout payment is recorded as failed instead of canceled. <span class="st">In the 2.0 alphas, 1.7.7 is not affected. Pull request with tests in their suite.</span> <a href="https://github.com/Payum/Payum/pull/1148">PR #1148</a></li>
+    <li><strong>LNbits · withdraw vouchers</strong>: when the payout of a unique voucher fails, its number is already taken off the list and is not put back, so the voucher can't be used again while the sats are still in the wallet. <span class="st"></span> <a href="https://github.com/lnbits/withdraw/issues/27">#27</a> · <a href="https://github.com/lnbits/withdraw/pull/87">PR #87</a></li>
     <li><strong>Solidus · reimbursements</strong>: when the gateway declines a refund during a reimbursement, the refund is already saved without a transaction id and counts as money returned, so running Reimburse again finds nothing left to refund, marks the reimbursement reimbursed, and the customer never gets the money. <span class="st">Pull request with tests in their suite.</span> <a href="https://github.com/solidusio/solidus/pull/6812">pull request</a></li>
-    <li><strong>django-oscar · order placement</strong>: if the order confirmation e-mail cannot be sent (the mail server is down for a moment), the error escapes into the handler meant for orders that were never created, so the customer is told the order failed and gets the basket back, although the order was placed and paid for; trying again takes the payment a second time. <span class="st">Pull request with a test in their suite; it closes two open issues, #3768 and #3952.</span> <a href="https://github.com/django-oscar/django-oscar/pull/4674">pull request</a></li>
     <li><strong>Wallet System for WooCommerce · refunded top-ups</strong>: refunding or cancelling a wallet top-up order leaves the credited amount in the wallet, because nothing reverses the credit when a top-up order is refunded, so the customer gets the money back and keeps the balance, and if it was already spent the store loses it. <span class="st">Reported against 2.8.2.</span> <a href="https://github.com/wpswings/wallet-system-for-woocommerce/issues/249">#249</a></li>
     <li><strong>Subscriptions for WooCommerce · Membership Plans</strong>: the plugin fires its renewal hook after every renewal attempt and the membership sync grants the linked plan whatever the result, so a customer whose renewal fails keeps the membership, which for an open-ended subscription never expires; on HPOS the subscription going on hold never reaches the membership at all. <span class="st"></span> <a href="https://github.com/wpswings/subscriptions-for-woocommerce/issues/329">#329</a></li>
     <li><strong>Accept Stripe Payments</strong>: the card is charged on the server first and the order is completed only when the payment popup posts its form, so a buyer who closes the tab after paying, or one Stripe API error after the charge, leaves a paid order hidden as [Incomplete] with no e-mail or download link. The plugin has no webhook or scheduled check to finish it. <span class="st"></span> <a href="https://github.com/Arsenal21/stripe-payments/issues/296">#296</a></li>
@@ -226,8 +234,8 @@
 </section>
 
 <section>
-  <h2>Your integration</h2>
-  <p>The same checks, run read-only on your logs and database: <a href="/#audit">callback delivery audit</a>. Email: <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a>.</p>
+  <h2>Paid at the provider, still pending in your shop?</h2>
+  <p><a href="/#stuck">Where to look first</a>. If that does not settle it, write to <a href="mailto:hello@terminalstate.dev">hello@terminalstate.dev</a> with the symptom and the id of one payment.</p>
 </section>
 
 <footer>
